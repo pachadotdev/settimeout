@@ -1,0 +1,26 @@
+Type: Package
+Package: settimeout
+Title: Utilities for Scheduling Functions to Execute Later with Event Loops
+Version: 0.1
+Authors@R: c(
+    person(
+        given = "Mauricio", family = "Vargas Sepulveda", role = c("aut", "cre"),
+        email = "m.vargas.sepulveda@gmail.com",
+        comment = c(ORCID = "0000-0003-1017-7574")),
+    person("Marcus", "Geelnard", role = c("ctb", "cph"),
+           comment = "TinyCThread library, https://tinycthread.github.io/"),
+    person("Evan", "Nemerson", role = c("ctb", "cph"),
+           comment = "TinyCThread library, https://tinycthread.github.io/")
+  )
+Description: Executes arbitrary R or C functions some time after the current
+    time, after the R execution stack has emptied. The functions are scheduled
+    in an event loop. This is a derived work from the 'later' package aiming
+    to reduce the number of dependencies.
+License: Apache License 2.0
+URL: https://github.com/pachadotdev/later2
+BugReports: https://github.com/pachadotdev/later2/issues
+Depends: R (>= 4.0)
+Suggests: tinytest, parallel, litedown
+LinkingTo: cpp4r
+Encoding: UTF-8
+VignetteBuilder: litedown

@@ -1,0 +1,17 @@
+^\.cache$
+^\.github$
+^\.vscode$
+/\.o$
+/\.so$
+/\.dll$
+^src/README.md$
+^src/Makevars$
+^cran-comments\.md$
+^LICENSE\.txt$
+^docs$
+^scripts$
+^settimeouttest$
+^Makefile$
+^check-docker$
+^.*tar\.gz$
+^LICENSE\.txt$

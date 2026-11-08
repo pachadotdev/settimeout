@@ -1,0 +1,22 @@
+Package: settimeouttest
+Type: Package
+Title: Additional Unit Tests for 'settimeout'
+Version: 0.1
+Authors@R: person(
+       given = "Mauricio", family = "Vargas Sepulveda", role = c("aut", "cre"),
+       email = "m.vargas.sepulveda@gmail.com",
+       comment = c(ORCID = "0000-0003-1017-7574"))
+Imports: 
+    settimeout
+Suggests: 
+    tinytest
+Depends: R(>= 4.0.0)
+Description: Unit tests that use the 'settimeout' API to test the behaviour of
+    'settimeout' itself. This package is not intended for general use.
+License: Apache License 2.0
+URL: https://later.r-lib.org, https://github.com/r-lib/later
+BugReports: https://github.com/r-lib/later/issues
+RoxygenNote: 8.0.0
+Encoding: UTF-8
+NeedsCompilation: yes
+LinkingTo: cpp4r, settimeout
