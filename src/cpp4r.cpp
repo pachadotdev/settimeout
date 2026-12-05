@@ -5,25 +5,18 @@
 
 #include "cpp4r/declarations.hpp"
 #include <R_ext/Visibility.h>
-#include <cstring>
 
-namespace {
-template <typename Fn> DL_FUNC cpp4r_to_dl_func(Fn fn) {
-  static_assert(sizeof(DL_FUNC) == sizeof(Fn), "function pointer size mismatch");
-  DL_FUNC out;
-  std::memcpy(&out, &fn, sizeof(out));
-  return out;
-}
-} // namespace
-
-// callback_registry.cpp
+#ifndef SETTIMEOUT_CALLBACK_REGISTRY_IMPL_H
+// callback_registry_impl.h
 bool testMilliseconds();
 extern "C" SEXP _settimeout_testMilliseconds() {
   BEGIN_CPP4R
     return cpp4r::as_sexp(testMilliseconds());
   END_CPP4R
 }
-// callback_registry.cpp
+#endif
+#ifndef SETTIMEOUT_CALLBACK_REGISTRY_IMPL_H
+// callback_registry_impl.h
 void testCallbackOrdering();
 extern "C" SEXP _settimeout_testCallbackOrdering() {
   BEGIN_CPP4R
@@ -31,27 +24,34 @@ extern "C" SEXP _settimeout_testCallbackOrdering() {
     return R_NilValue;
   END_CPP4R
 }
-// debug.cpp
+#endif
+#ifndef SETTIMEOUT_DEBUG_IMPL_H
+// debug_impl.h
 std::string log_level(std::string level);
 extern "C" SEXP _settimeout_log_level(SEXP level) {
   BEGIN_CPP4R
     return cpp4r::as_sexp(log_level(cpp4r::as_cpp<cpp4r::decay_t<std::string>>(level)));
   END_CPP4R
 }
-// debug.cpp
+#endif
+#ifndef SETTIMEOUT_DEBUG_IMPL_H
+// debug_impl.h
 bool using_ubsan();
 extern "C" SEXP _settimeout_using_ubsan() {
   BEGIN_CPP4R
     return cpp4r::as_sexp(using_ubsan());
   END_CPP4R
 }
-// fd.cpp
+#endif
+#ifndef SETTIMEOUT_FD_IMPL_H
+// fd_impl.h
 double execSetTimeoutFd(SEXP callback, cpp4r::integers readfds, cpp4r::integers writefds, cpp4r::integers exceptfds, SEXP timeoutMillis, cpp4r::integers loop_id);
 extern "C" SEXP _settimeout_execSetTimeoutFd(SEXP callback, SEXP readfds, SEXP writefds, SEXP exceptfds, SEXP timeoutMillis, SEXP loop_id) {
   BEGIN_CPP4R
     return cpp4r::as_sexp(execSetTimeoutFd(cpp4r::as_cpp<cpp4r::decay_t<SEXP>>(callback), cpp4r::as_cpp<cpp4r::decay_t<cpp4r::integers>>(readfds), cpp4r::as_cpp<cpp4r::decay_t<cpp4r::integers>>(writefds), cpp4r::as_cpp<cpp4r::decay_t<cpp4r::integers>>(exceptfds), cpp4r::as_cpp<cpp4r::decay_t<SEXP>>(timeoutMillis), cpp4r::as_cpp<cpp4r::decay_t<cpp4r::integers>>(loop_id)));
   END_CPP4R
 }
+#endif
 // settimeout.cpp
 void setCurrentRegistryId(int id);
 extern "C" SEXP _settimeout_setCurrentRegistryId(SEXP id) {
@@ -146,43 +146,61 @@ extern "C" SEXP _settimeout_nextOpMillis(SEXP loop_id) {
     return cpp4r::as_sexp(nextOpMillis(cpp4r::as_cpp<cpp4r::decay_t<int>>(loop_id)));
   END_CPP4R
 }
-// wref.cpp
+#ifndef SETTIMEOUT_WREF_IMPL_H
+// wref_impl.h
 SEXP new_weakref(SEXP x);
 extern "C" SEXP _settimeout_new_weakref(SEXP x) {
   BEGIN_CPP4R
     return cpp4r::as_sexp(new_weakref(cpp4r::as_cpp<cpp4r::decay_t<SEXP>>(x)));
   END_CPP4R
 }
-// wref.cpp
+#endif
+#ifndef SETTIMEOUT_WREF_IMPL_H
+// wref_impl.h
 SEXP wref_key(SEXP x);
 extern "C" SEXP _settimeout_wref_key(SEXP x) {
   BEGIN_CPP4R
     return cpp4r::as_sexp(wref_key(cpp4r::as_cpp<cpp4r::decay_t<SEXP>>(x)));
   END_CPP4R
 }
+#endif
 
 extern "C" {
 static const R_CallMethodDef CallEntries[] = {
-    {"_settimeout_testMilliseconds", cpp4r_to_dl_func(&_settimeout_testMilliseconds), 0},
-    {"_settimeout_testCallbackOrdering", cpp4r_to_dl_func(&_settimeout_testCallbackOrdering), 0},
-    {"_settimeout_log_level", cpp4r_to_dl_func(&_settimeout_log_level), 1},
-    {"_settimeout_using_ubsan", cpp4r_to_dl_func(&_settimeout_using_ubsan), 0},
-    {"_settimeout_execSetTimeoutFd", cpp4r_to_dl_func(&_settimeout_execSetTimeoutFd), 6},
-    {"_settimeout_setCurrentRegistryId", cpp4r_to_dl_func(&_settimeout_setCurrentRegistryId), 1},
-    {"_settimeout_getCurrentRegistryId", cpp4r_to_dl_func(&_settimeout_getCurrentRegistryId), 0},
-    {"_settimeout_deleteCallbackRegistry", cpp4r_to_dl_func(&_settimeout_deleteCallbackRegistry), 1},
-    {"_settimeout_notifyRRefDeleted", cpp4r_to_dl_func(&_settimeout_notifyRRefDeleted), 1},
-    {"_settimeout_createCallbackRegistry", cpp4r_to_dl_func(&_settimeout_createCallbackRegistry), 2},
-    {"_settimeout_existsCallbackRegistry", cpp4r_to_dl_func(&_settimeout_existsCallbackRegistry), 1},
-    {"_settimeout_list_queue_", cpp4r_to_dl_func(&_settimeout_list_queue_), 1},
-    {"_settimeout_execCallbacks", cpp4r_to_dl_func(&_settimeout_execCallbacks), 3},
-    {"_settimeout_idle", cpp4r_to_dl_func(&_settimeout_idle), 1},
-    {"_settimeout_ensureInitialized", cpp4r_to_dl_func(&_settimeout_ensureInitialized), 0},
-    {"_settimeout_execSetTimeout", cpp4r_to_dl_func(&_settimeout_execSetTimeout), 3},
-    {"_settimeout_clearTimeout", cpp4r_to_dl_func(&_settimeout_clearTimeout), 1},
-    {"_settimeout_nextOpMillis", cpp4r_to_dl_func(&_settimeout_nextOpMillis), 1},
-    {"_settimeout_new_weakref", cpp4r_to_dl_func(&_settimeout_new_weakref), 1},
-    {"_settimeout_wref_key", cpp4r_to_dl_func(&_settimeout_wref_key), 1},
+#ifndef SETTIMEOUT_CALLBACK_REGISTRY_IMPL_H
+    {"_settimeout_testMilliseconds", (DL_FUNC) &_settimeout_testMilliseconds, 0},
+#endif
+#ifndef SETTIMEOUT_CALLBACK_REGISTRY_IMPL_H
+    {"_settimeout_testCallbackOrdering", (DL_FUNC) &_settimeout_testCallbackOrdering, 0},
+#endif
+#ifndef SETTIMEOUT_DEBUG_IMPL_H
+    {"_settimeout_log_level", (DL_FUNC) &_settimeout_log_level, 1},
+#endif
+#ifndef SETTIMEOUT_DEBUG_IMPL_H
+    {"_settimeout_using_ubsan", (DL_FUNC) &_settimeout_using_ubsan, 0},
+#endif
+#ifndef SETTIMEOUT_FD_IMPL_H
+    {"_settimeout_execSetTimeoutFd", (DL_FUNC) &_settimeout_execSetTimeoutFd, 6},
+#endif
+    {"_settimeout_setCurrentRegistryId", (DL_FUNC) &_settimeout_setCurrentRegistryId, 1},
+    {"_settimeout_getCurrentRegistryId", (DL_FUNC) &_settimeout_getCurrentRegistryId, 0},
+    {"_settimeout_deleteCallbackRegistry", (DL_FUNC) &_settimeout_deleteCallbackRegistry, 1},
+    {"_settimeout_notifyRRefDeleted", (DL_FUNC) &_settimeout_notifyRRefDeleted, 1},
+    {"_settimeout_createCallbackRegistry", (DL_FUNC) &_settimeout_createCallbackRegistry, 2},
+    {"_settimeout_existsCallbackRegistry", (DL_FUNC) &_settimeout_existsCallbackRegistry, 1},
+    {"_settimeout_list_queue_", (DL_FUNC) &_settimeout_list_queue_, 1},
+    {"_settimeout_execCallbacks", (DL_FUNC) &_settimeout_execCallbacks, 3},
+    {"_settimeout_idle", (DL_FUNC) &_settimeout_idle, 1},
+    {"_settimeout_ensureInitialized", (DL_FUNC) &_settimeout_ensureInitialized, 0},
+    {"_settimeout_execSetTimeout", (DL_FUNC) &_settimeout_execSetTimeout, 3},
+    {"_settimeout_clearTimeout", (DL_FUNC) &_settimeout_clearTimeout, 1},
+    {"_settimeout_nextOpMillis", (DL_FUNC) &_settimeout_nextOpMillis, 1},
+#ifndef SETTIMEOUT_WREF_IMPL_H
+    {"_settimeout_new_weakref", (DL_FUNC) &_settimeout_new_weakref, 1},
+#endif
+#ifndef SETTIMEOUT_WREF_IMPL_H
+    {"_settimeout_wref_key", (DL_FUNC) &_settimeout_wref_key, 1},
+#endif
     {NULL, NULL, 0}
 };
 }

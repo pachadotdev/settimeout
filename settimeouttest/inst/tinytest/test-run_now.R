@@ -108,4 +108,9 @@ local({
   interrupted <- FALSE
   tryCatch({ cpp_error(4); settimeout::run_now() }, interrupt = function(e) interrupted <<- TRUE)
   expect_true(interrupted)
+
+  completed <- FALSE
+  settimeout::set_timeout(function() completed <<- TRUE)
+  expect_true(settimeout::run_now())
+  expect_true(completed)
 })

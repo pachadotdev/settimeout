@@ -32,7 +32,7 @@ echo "Using R-devel:"
 
 cd "${PROJECT_DIR}"
 
-# Prevent R from loading any startup files (including ~/.Rprofile which loads cpp11)
+# Prevent R from loading any startup files (including ~/.Rprofile which loads cpp4r)
 export R_PROFILE=""
 export R_PROFILE_USER=""
 export R_ENVIRON=""

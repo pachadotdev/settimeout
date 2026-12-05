@@ -111,7 +111,7 @@ private:
   // This is a priority queue of shared pointers to Callback objects. The
   // reason it is not a priority_queue<Callback> is because that can cause
   // objects to be copied on the wrong thread, and even trigger an R GC event
-  // on the wrong thread. https://github.com/r-lib/later/issues/39
+  // on the wrong thread.
   cbSet queue;
   std::unordered_map<uint64_t, cbSet::iterator> callbacksById;
   std::atomic<int> fd_waits{};
@@ -146,7 +146,7 @@ public:
   // Use this to determine the next time we need to pump events.
   Optional<Timestamp> nextTimestamp(bool recursive = true) const;
 
-  // Is the registry completely empty? (including later_fd waits)
+  // Is the registry completely empty?
   bool empty() const;
 
   // Is anything ready to execute?
@@ -161,7 +161,7 @@ public:
   // Return a List of items in the queue.
   cpp4r::sexp list() const;
 
-  // Increment and decrement the number of active later_fd waits
+  // Increment and decrement the number of active waits
   void fd_waits_incr();
   void fd_waits_decr();
 

@@ -21,6 +21,16 @@ using namespace cpp4r;
 #include "fd.h" // for struct pollfd
 #include "interrupt.h"
 
+#include "debug_impl.h"
+#include "timestamp_posix_impl.h"
+#include "timestamp_win32_impl.h"
+#include "callback_registry_impl.h"
+#include "timer_posix_impl.h"
+#include "autorun_posix.h"
+#include "autorun_win32.h"
+#include "fd_impl.h"
+#include "wref_impl.h"
+
 static size_t exec_callbacks_reentrancy_count = 0;
 
 // instance has global scope as declared in callback_registry_table.h

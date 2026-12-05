@@ -90,7 +90,7 @@ constructor and methods using fields.
 #include "cpp4r.hpp"
 #include <settimeout_api.h>
 
-using namespace cpp11;
+using namespace cpp4r;
 
 class MyTask : public settimeout::BackgroundTask {
 public:
@@ -124,7 +124,7 @@ To run the task, `new` up your subclass and call `begin()`, e.g. `(new MyTask(ve
 the pointer, the task object will delete itself when the task is complete.
 
 ```r
-[[cpp11::register]] void asyncMean(doubles data) {
+[[cpp4r::register]] void asyncMean(doubles data) {
   (new MyTask(data))->begin();
 }
 ```

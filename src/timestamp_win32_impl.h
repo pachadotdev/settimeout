@@ -1,3 +1,6 @@
+#ifndef SETTIMEOUT_TIMESTAMP_WIN32_IMPL_H
+#define SETTIMEOUT_TIMESTAMP_WIN32_IMPL_H
+
 #ifdef _WIN32
 
 #include "timestamp.h"
@@ -38,3 +41,5 @@ double Timestamp::diff_millis(const Timestamp &other) const {
 }
 
 #endif // WIN32
+
+#endif

@@ -1,3 +1,6 @@
+#ifndef SETTIMEOUT_TIMESTAMP_POSIX_IMPL_H
+#define SETTIMEOUT_TIMESTAMP_POSIX_IMPL_H
+
 #ifndef _WIN32
 
 #include "timeconv.h"
@@ -26,3 +29,5 @@ double Timestamp::diff_millis(const Timestamp &other) const {
 }
 
 #endif // _WIN32
+
+#endif

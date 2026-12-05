@@ -26,8 +26,7 @@ bool execCallbacks(double timeoutMillis, bool runAll, int loop_id);
 bool idle(int loop);
 
 void ensureInitialized();
-// Declare platform-specific functions that are implemented in later_posix.cpp
-// and later_win32.cpp.
+// Declare platform-specific functions implemented in the autorunner headers.
 void ensureAutorunnerInitialized();
 
 uint64_t doExecSetTimeout(std::shared_ptr<CallbackRegistry> callbackRegistry,

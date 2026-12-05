@@ -1,8 +1,13 @@
+#ifndef SETTIMEOUT_AUTORUN_POSIX_H
+#define SETTIMEOUT_AUTORUN_POSIX_H
+
 #ifndef _WIN32
 
 #include <R_ext/eventloop.h>
+#include <cerrno>
 #include <cpp4r.hpp>
-#include <queue>
+#include <fcntl.h>
+#include <pthread.h>
 #include <unistd.h>
 
 #include "callback_registry.h"
@@ -16,56 +21,124 @@ using namespace cpp4r;
 #define SETTIMEOUT_ACTIVITY 20
 #define SETTIMEOUT_DUMMY_ACTIVITY 21
 
-extern void *R_GlobalContext;
-extern void *R_TopLevelContext;
-
 // Whether we have initialized the input handler.
-static int initialized = 0;
-
-// The handles to the read and write ends of a pipe. We use this pipe
-// to signal R's input handler callback mechanism that we want to be
-// called back.
-static int pipe_in = -1;
-static int pipe_out = -1;
+static int autorunner_initialized = 0;
 
 static int dummy_pipe_in = -1;
 static int dummy_pipe_out = -1;
 
-// Whether the file descriptor is ready for reading, i.e., whether
-// the input handler callback is scheduled to be called. We use this
-// to avoid unnecessarily writing to the pipe.
-static bool hot = false;
-// This mutex protects reading/writing of `hot` and of reading from/writing to
-// the pipe.
-static Mutex m(tct_mtx_plain);
+class WakeupPipe {
+  Mutex mutex;
+  int read_fd = -1;
+  int write_fd = -1;
+  bool pending = false;
+  bool write_error_reported = false;
 
-// The buffer we're using for the pipe. This doesn't have to be large,
-// in theory it only ever holds zero or one byte.
-static size_t BUF_SIZE = 256;
-static void *buf;
+  static bool makeNonblocking(int fd) {
+    int flags;
+    do {
+      flags = fcntl(fd, F_GETFL);
+    } while (flags == -1 && errno == EINTR);
+    if (flags == -1)
+      return false;
 
-void set_fd(bool ready) {
-  Guard g(&m);
+    int result;
+    do {
+      result = fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    } while (result == -1 && errno == EINTR);
+    return result != -1;
+  }
 
-  if (ready != hot) {
-    if (ready) {
-      ssize_t cbytes = write(pipe_in, "a", 1);
-      (void)cbytes; // squelch compiler warning
-      hot = true;
-    } else {
-      if (read(pipe_out, buf, BUF_SIZE) < 0) {
-        Rf_warningcall_immediate(
-            R_NilValue, "Failed to read out of pipe for settimeout package");
+  void closeDescriptors() {
+    if (write_fd >= 0)
+      close(write_fd);
+    if (read_fd >= 0)
+      close(read_fd);
+    write_fd = read_fd = -1;
+    pending = false;
+  }
+
+public:
+  bool open() {
+    int fds[2];
+    if (pipe(fds) != 0)
+      return false;
+    if (!makeNonblocking(fds[0]) || !makeNonblocking(fds[1])) {
+      close(fds[0]);
+      close(fds[1]);
+      return false;
+    }
+    Guard guard(&mutex);
+    read_fd = fds[0];
+    write_fd = fds[1];
+    pending = false;
+    write_error_reported = false;
+    return true;
+  }
+
+  int reader() const { return read_fd; }
+
+  bool notify() {
+    Guard guard(&mutex);
+    if (write_fd < 0 || pending)
+      return true;
+
+    ssize_t result;
+    do {
+      result = write(write_fd, "a", 1);
+    } while (result < 0 && errno == EINTR);
+    if (result == 1 || (result < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))) {
+      pending = true;
+      write_error_reported = false;
+      return true;
+    }
+
+    if (!write_error_reported) {
+      err_printf("settimeout: unable to signal R's event loop (errno %d)\n",
+                 result < 0 ? errno : 0);
+      write_error_reported = true;
+    }
+    return false;
+  }
+
+  void drain() {
+    Guard guard(&mutex);
+    char buffer[64];
+    while (true) {
+      ssize_t result = read(read_fd, buffer, sizeof(buffer));
+      if (result > 0)
+        continue;
+      if (result < 0 && errno == EINTR)
+        continue;
+      if (result < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        pending = false;
+        return;
       }
-      hot = false;
+      err_printf("settimeout: unable to drain R's event loop pipe (errno %d)\n",
+                 result < 0 ? errno : 0);
+      return;
     }
   }
-}
+
+  void shutdown() {
+    Guard guard(&mutex);
+    closeDescriptors();
+  }
+
+  // The mutex may have been held by a thread that does not exist in the child.
+  void closeAfterFork() { closeDescriptors(); }
+};
 
 namespace {
-void fd_on() { set_fd(true); }
+WakeupPipe wakeup;
+void notifyR();
 
-Timer timer(fd_on);
+Timer timer(notifyR);
+
+void notifyR() {
+  if (!wakeup.notify())
+    timer.set(Timestamp(100));
+}
 } // namespace
 
 class ResetTimerOnExit {
@@ -83,29 +156,15 @@ public:
 
 static void async_input_handler(void *) {
   ASSERT_MAIN_THREAD()
-  set_fd(false);
+  wakeup.drain();
 
   if (!at_top_level()) {
-    // It's not safe to run arbitrary callbacks when other R code
-    // is already running. Wait until we're back at the top level.
-
-    // jcheng 2017-08-02: We can't just leave the file descriptor hot and let
-    // async_input_handler get invoked as fast as possible. Previously we did
-    // this, but on POSIX systems, it interferes with R_SocketWait.
-    // https://github.com/r-lib/later/issues/4
-    // Instead, we set the file descriptor to cold, and tell the timer to fire
-    // again in a few milliseconds. This should give enough breathing room that
-    // we don't interfere with the sockets too much.
-    // shikokuchuo 2026-02-07: reduced to just one millisecond
+    // Retry later instead of leaving the pipe readable and spinning while
+    // R is executing code or handling socket events.
     timer.set(Timestamp(1));
     return;
   }
 
-  // jcheng 2017-08-01: While callbacks are executing, make the file descriptor
-  // not-ready so that our input handler is not even called back by R.
-  // Previously we'd let the input handler run but return quickly, but this
-  // seemed to cause R_SocketWait to hang (encountered while working with the
-  // future package, trying to call value(future) with plan(multisession)).
   ResetTimerOnExit resetTimerOnExit_scope;
 
   // This try-catch is needed for two reasons: first, if an exception occurs in
@@ -113,8 +172,6 @@ static void async_input_handler(void *) {
   // exception (including R-level error) occurs in a callback and it reaches
   // the top level in an R input handler, R appears to be unable to handle it
   // properly.
-  // https://github.com/r-lib/later/issues/12
-  // https://github.com/r-lib/later/issues/31
   try {
     execCallbacksForTopLevel();
   } catch (cpp4r::unwind_exception &e) {
@@ -142,11 +199,11 @@ static InputHandler *dummyInputHandlerHandle;
 static void remove_dummy_handler(void *) {
   ASSERT_MAIN_THREAD()
   removeInputHandler(&R_InputHandlers, dummyInputHandlerHandle);
-  if (dummy_pipe_in > 0) {
+  if (dummy_pipe_in >= 0) {
     close(dummy_pipe_in);
     dummy_pipe_in = -1;
   }
-  if (dummy_pipe_out > 0) {
+  if (dummy_pipe_out >= 0) {
     close(dummy_pipe_out);
     dummy_pipe_out = -1;
   }
@@ -155,46 +212,33 @@ static void remove_dummy_handler(void *) {
 // Callback to run in child process after forking.
 void child_proc_after_fork() {
   ASSERT_MAIN_THREAD()
-  if (initialized) {
+  if (autorunner_initialized) {
     removeInputHandler(&R_InputHandlers, inputHandlerHandle);
 
-    if (pipe_in > 0) {
-      close(pipe_in);
-      pipe_in = -1;
-    }
-    if (pipe_out > 0) {
-      close(pipe_out);
-      pipe_out = -1;
-    }
+    wakeup.closeAfterFork();
 
     removeInputHandler(&R_InputHandlers, dummyInputHandlerHandle);
-    if (dummy_pipe_in > 0) {
+    if (dummy_pipe_in >= 0) {
       close(dummy_pipe_in);
       dummy_pipe_in = -1;
     }
-    if (dummy_pipe_out > 0) {
+    if (dummy_pipe_out >= 0) {
       close(dummy_pipe_out);
       dummy_pipe_out = -1;
     }
 
-    initialized = 0;
+    autorunner_initialized = 0;
   }
 }
 
 void ensureAutorunnerInitialized() {
-  if (!initialized) {
-    buf = malloc(BUF_SIZE);
-
-    int pipes[2];
-    if (pipe(pipes)) {
-      free(buf);
+  if (!autorunner_initialized) {
+    if (!wakeup.open()) {
       cpp4r::stop("Failed to create pipe");
       return;
     }
-    pipe_out = pipes[0];
-    pipe_in = pipes[1];
 
-    inputHandlerHandle = addInputHandler(R_InputHandlers, pipe_out,
+    inputHandlerHandle = addInputHandler(R_InputHandlers, wakeup.reader(),
                                          async_input_handler, SETTIMEOUT_ACTIVITY);
 
     // If the R process is forked, make sure that the child process doesn't mess
@@ -203,14 +247,14 @@ void ensureAutorunnerInitialized() {
     // situation, there's also the danger that a function will be scheduled by
     // the parent process and then will be executed in the child process (in
     // addition to in the parent process).
-    // https://github.com/r-lib/later/issues/140
     pthread_atfork(NULL, NULL, child_proc_after_fork);
 
     // Need to add a dummy input handler to avoid segfault when the "real"
     // input handler removes the subsequent input handler in the linked list.
-    // See https://github.com/rstudio/httpuv/issues/78
     int dummy_pipes[2];
     if (pipe(dummy_pipes)) {
+      removeInputHandler(&R_InputHandlers, inputHandlerHandle);
+      wakeup.shutdown();
       cpp4r::stop("Failed to create pipe");
       return;
     }
@@ -220,23 +264,16 @@ void ensureAutorunnerInitialized() {
         addInputHandler(R_InputHandlers, dummy_pipe_out, remove_dummy_handler,
                         SETTIMEOUT_DUMMY_ACTIVITY);
 
-    initialized = 1;
+    autorunner_initialized = 1;
   }
 }
 
 void deInitialize() {
   ASSERT_MAIN_THREAD()
-  if (initialized) {
+  if (autorunner_initialized) {
     removeInputHandler(&R_InputHandlers, inputHandlerHandle);
-    if (pipe_in > 0) {
-      close(pipe_in);
-      pipe_in = -1;
-    }
-    if (pipe_out > 0) {
-      close(pipe_out);
-      pipe_out = -1;
-    }
-    initialized = 0;
+    wakeup.shutdown();
+    autorunner_initialized = 0;
 
     // Trigger remove_dummy_handler()
     // Store `ret` because otherwise it raises a significant warning.
@@ -272,3 +309,5 @@ uint64_t doExecSetTimeout(std::shared_ptr<CallbackRegistry> callbackRegistry,
 }
 
 #endif // ifndef _WIN32
+
+#endif

@@ -7,6 +7,7 @@
 #include "threadutils.h"
 #include "timestamp.h"
 #include <functional>
+#include <thread>
 
 class Timer {
   std::function<void()> callback;
@@ -15,11 +16,10 @@ class Timer {
   // Stores the handle to a bgthread, which is created upon demand. (Previously
   // the thread was created in the constructor, but addressed sanitized (ASAN)
   // builds of R would hang when pthread_create was called during dlopen.)
-  Optional<tct_thrd_t> bgthread;
+  std::thread bgthread;
   Optional<Timestamp> wakeAt;
   bool stopped;
 
-  static int bg_main_func(void *);
   void bg_main();
 
 public:

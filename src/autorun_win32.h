@@ -1,3 +1,6 @@
+#ifndef SETTIMEOUT_AUTORUN_WIN32_H
+#define SETTIMEOUT_AUTORUN_WIN32_H
+
 #ifdef _WIN32
 
 #include "settimeout.h"
@@ -11,7 +14,7 @@
 using namespace cpp4r;
 
 // Whether we have initialized the message-only window.
-static int initialized = 0;
+static int autorunner_initialized = 0;
 
 // The handle to the message-only window
 static HWND hwnd;
@@ -40,8 +43,6 @@ static bool executeHandlers() {
   // exception (including R-level error) occurs in a callback and it reaches
   // the top level in an R input handler, R appears to be unable to handle it
   // properly.
-  // https://github.com/r-lib/later/issues/12
-  // https://github.com/r-lib/later/issues/31
   try {
     execCallbacksForTopLevel();
   } catch (cpp4r::unwind_exception &e) {
@@ -78,7 +79,7 @@ LRESULT CALLBACK callbackWndProc(HWND hWnd, UINT message, WPARAM wParam,
 }
 
 void ensureAutorunnerInitialized() {
-  if (!initialized) {
+  if (!autorunner_initialized) {
     static const char *class_name = "R_SETTIMEOUT_WINDOW_CLASS";
     WNDCLASSEX wc = {};
     wc.cbSize = sizeof(WNDCLASSEX);
@@ -95,7 +96,7 @@ void ensureAutorunnerInitialized() {
       cpp4r::stop("Failed to create message-only window");
     }
 
-    initialized = 1;
+    autorunner_initialized = 1;
   }
 }
 
@@ -128,3 +129,5 @@ uint64_t doExecSetTimeout(std::shared_ptr<CallbackRegistry> callbackRegistry,
 }
 
 #endif // ifdef _WIN32
+
+#endif

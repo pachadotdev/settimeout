@@ -1,3 +1,6 @@
+#ifndef SETTIMEOUT_DEBUG_IMPL_H
+#define SETTIMEOUT_DEBUG_IMPL_H
+
 #include "debug.h"
 #include "utils.h"
 #include <stdarg.h>
@@ -10,8 +13,8 @@ using namespace cpp4r;
 
 // For debug.h
 #if defined(DEBUG_THREAD)
-tct_thrd_t __main_thread__;
-tct_thrd_t __background_thread__;
+std::thread::id __main_thread__;
+std::thread::id __background_thread__;
 #endif
 
 // It's not safe to call REprintf from the background thread but we need some
@@ -83,3 +86,5 @@ LogLevel log_level_ = LOG_ERROR;
   return false;
 #endif
 }
+
+#endif

@@ -1,11 +1,15 @@
+#ifndef SETTIMEOUT_FD_IMPL_H
+#define SETTIMEOUT_FD_IMPL_H
+
 #include "fd.h"
 #include "callback_registry_table.h"
 #include "settimeout.h"
-#include "tinycthread.h"
 #include <atomic>
 #include <cpp4r.hpp>
 #include <cstdlib>
 #include <memory>
+#include <system_error>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -98,9 +102,7 @@ static void set_timeout_callback(void *arg) {
 // CONSIDER: if necessary to add method for HANDLES on Windows. Would be
 // different code to SOCKETs.
 // TODO: implement re-usable background thread.
-static int wait_thread(void *arg) {
-
-  tct_thrd_detach(tct_thrd_current());
+static void wait_thread(void *arg) {
 
   std::unique_ptr<ThreadArgs> args(static_cast<ThreadArgs *>(arg));
 
@@ -113,7 +115,7 @@ static int wait_thread(void *arg) {
                              static_cast<SETTIMEOUT_NFDS_T>(args->fds.size()),
                              static_cast<int>(waitFor));
     if (!args->active->load())
-      return 1;
+      return;
     if (ready)
       break;
   } while ((waitFor = args->timeout.diff_millis(Timestamp())) > 0);
@@ -133,15 +135,21 @@ static int wait_thread(void *arg) {
   callbackRegistryTable.scheduleCallback(
       set_timeout_callback, static_cast<void *>(args.release()), 0, loop_id);
 
-  return 0;
 }
 
-static int start_wait_thread(std::unique_ptr<ThreadArgs> &args) {
-  tct_thrd_t thread;
-  int status = tct_thrd_create(&thread, &wait_thread, args.get());
-  if (status == tct_thrd_success)
+static bool start_wait_thread(std::unique_ptr<ThreadArgs> &args) {
+  try {
+    std::thread thread(wait_thread, args.get());
     args.release();
-  return status;
+    try {
+      thread.detach();
+    } catch (const std::system_error &) {
+      thread.join();
+    }
+    return true;
+  } catch (const std::system_error &) {
+    return false;
+  }
 }
 
 static double execSetTimeoutFdImpl(SEXP callback, int num_fds, struct pollfd *fds,
@@ -150,7 +158,7 @@ static double execSetTimeoutFdImpl(SEXP callback, int num_fds, struct pollfd *fd
   std::unique_ptr<ThreadArgs> args(new ThreadArgs(
       callback, num_fds, fds, timeout, loop_id, callbackRegistryTable));
   uint64_t timer_id = args->timer_id;
-  if (start_wait_thread(args) != tct_thrd_success)
+  if (!start_wait_thread(args))
     cpp4r::stop("Thread creation failed");
   return static_cast<double>(timer_id);
 }
@@ -163,7 +171,7 @@ static uint64_t execSetTimeoutFdNativeImpl(void (*func)(int *, void *), void *da
   std::unique_ptr<ThreadArgs> args(new ThreadArgs(
       func, data, num_fds, fds, timeout, loop_id, callbackRegistryTable));
   uint64_t timer_id = args->timer_id;
-  return start_wait_thread(args) == tct_thrd_success ? timer_id : 0;
+  return start_wait_thread(args) ? timer_id : 0;
 }
 
 [[cpp4r::register]] double execSetTimeoutFd(SEXP callback, cpp4r::integers readfds,
@@ -205,3 +213,5 @@ extern "C" uint64_t execSetTimeoutFdNative(void (*func)(int *, void *), void *da
   return execSetTimeoutFdNativeImpl(
       func, data, num_fds, fds, num_fds ? timeoutMillis : 0, loop_id);
 }
+
+#endif

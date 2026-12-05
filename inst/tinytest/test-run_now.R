@@ -7,6 +7,17 @@ source(system.file("tinytest", "helper.R", package = "settimeout"))
 expect_true(settimeout:::testMilliseconds())
 
 local({
+  called <- FALSE
+  distant <- set_timeout(function() called <<- TRUE, 3e13, loop = global_loop())
+  on.exit(clear_timeout(distant))
+  ready <- FALSE
+  set_timeout(function() ready <<- TRUE, 20, loop = global_loop())
+  expect_true(run_now(1000, loop = global_loop()))
+  expect_true(ready)
+  expect_false(called)
+})
+
+local({
   with_temp_loop({
     result <- NULL
     arg <- 2

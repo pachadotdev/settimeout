@@ -1,6 +1,5 @@
-This package includes 3rd party open source software components. The following
-is a list of these components (full copies of the license agreements used by
-these components are included below):
+This package previously included the following third-party open source
+component. Its license is retained below for attribution:
 
 - TinyCThread, https://tinycthread.github.io/
 

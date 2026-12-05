@@ -1,3 +1,6 @@
+#ifndef SETTIMEOUT_WREF_IMPL_H
+#define SETTIMEOUT_WREF_IMPL_H
+
 #include <cpp4r.hpp>
 
 [[cpp4r::register]] SEXP new_weakref(SEXP x) {
@@ -7,3 +10,5 @@
 [[cpp4r::register]] SEXP wref_key(SEXP x) {
   return x != R_NilValue ? R_WeakRefKey(x) : R_NilValue;
 }
+
+#endif

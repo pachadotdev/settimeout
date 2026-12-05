@@ -1,5 +1,19 @@
 local({
   with_temp_loop({
+    completed <- 0L
+    for (i in seq_len(32)) {
+      set_timeout_fd(function(x) completed <<- completed + 1L)
+    }
+    for (i in seq_len(32)) {
+      if (completed == 32L) break
+      run_now(1000)
+    }
+    expect_identical(completed, 32L)
+  })
+})
+
+local({
+  with_temp_loop({
     result <- NULL
     id <- set_timeout_fd(function(x) result <<- x)
     expect_true(is.numeric(id) && id > 0)

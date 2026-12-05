@@ -1,3 +1,6 @@
+#ifndef SETTIMEOUT_CALLBACK_REGISTRY_IMPL_H
+#define SETTIMEOUT_CALLBACK_REGISTRY_IMPL_H
+
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -61,10 +64,14 @@ cpp4r::sexp cpp4rFunctionCallback::rRepresentation() const {
 // ============================================================================
 
 [[cpp4r::register]] bool testMilliseconds() {
-  timespec origin = {10, 999500000};
-  timespec forward = addMilliseconds(origin, 1.25);
-  timespec backward = addMilliseconds(origin, -1000.25);
-  timespec fractional = addMilliseconds(origin, 0.125);
+  struct TimeValue {
+    time_t tv_sec;
+    long tv_nsec;
+  };
+  TimeValue origin = {10, 999500000};
+  TimeValue forward = addMilliseconds(origin, 1.25);
+  TimeValue backward = addMilliseconds(origin, -1000.25);
+  TimeValue fractional = addMilliseconds(origin, 0.125);
   return forward.tv_sec == 11 && forward.tv_nsec == 750000 &&
          backward.tv_sec == 9 && backward.tv_nsec == 999250000 &&
          fractional.tv_sec == 10 && fractional.tv_nsec == 999625000;
@@ -266,3 +273,5 @@ cpp4r::sexp CallbackRegistry::list() const {
 void CallbackRegistry::fd_waits_incr() { ++fd_waits; }
 
 void CallbackRegistry::fd_waits_decr() { --fd_waits; }
+
+#endif
