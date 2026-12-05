@@ -12,7 +12,7 @@ To avoid bugs due to reentrancy, by default, scheduled operations only run when 
 execution stack; i.e., when R is sitting at the top-level prompt. You can force past-due operations to run at a time of
 your choosing by calling `settimeout::run_now()`.
 
-This package is similar to [later](https://github.com/r-lib/later), which is also similar to
+This package is derived from [later](https://github.com/r-lib/later), which is also similar to
 [background](https://github.com/s-u/background) and
 [Rook](https://search.r-project.org/CRAN/refmans/Rook/html/Rhttpd-class.html).
 
