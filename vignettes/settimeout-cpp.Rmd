@@ -27,6 +27,10 @@ To use the C++ interface, you will need to:
 * Make sure that the `NAMESPACE` file has an `import(settimeout)` entry.
 * Add `#include <settimeout_api.h>` to the top of each C++ file that uses the later API.
 
+On Windows, include it before any system or R headers so that the required
+Winsock polling declarations are available. If `_WIN32_WINNT` is set by the
+build, it must be at least `0x0600`.
+
 ## Executing a C function later
 
 The `settimeout::set_timeout` function is accessible from `settimeout_api.h` and its prototype looks like this:

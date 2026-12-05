@@ -1,3 +1,5 @@
+#include "fd.h" // Must precede system headers on Windows.
+
 #include <cstring>
 #include <cmath>
 #include <memory>
@@ -18,7 +20,6 @@ using namespace cpp4r;
 #include "callback_registry.h"
 #include "callback_registry_table.h"
 
-#include "fd.h" // for struct pollfd
 #include "interrupt.h"
 
 #include "debug_impl.h"

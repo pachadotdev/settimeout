@@ -1,5 +1,7 @@
 void func(int *, void *) {}
 
+static_assert(sizeof(struct pollfd) > 0, "pollfd must be defined by the API");
+
 /* roxygen
 @title Testing Function
 @rdname testing
